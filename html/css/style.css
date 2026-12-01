@@ -6578,6 +6578,29 @@ body.reduce-motion *::after,
   font-size: 36px;
 }
 
+/* Bank app with vanta-banking */
+.bank-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 0 2px 4px; scrollbar-width: none; }
+.bank-tabs button {
+  flex: none; padding: 7px 12px; border: 1px solid var(--app-glass-border); border-radius: 999px;
+  background: var(--app-glass); color: inherit; font: 600 13px/1 inherit; font-family: inherit; cursor: pointer;
+}
+.bank-tabs button.is-active { background: var(--app-accent); border-color: transparent; color: #fff; }
+.bank-form { display: grid; gap: 10px; }
+.bank-form label { display: grid; gap: 5px; font-size: 12px; font-weight: 600; opacity: 0.75; }
+.bank-form input, .bank-form select {
+  height: 40px; padding: 0 12px; border: 1px solid var(--app-glass-border); border-radius: 12px;
+  background: var(--app-glass); color: inherit; font: 500 15px inherit; font-family: inherit; opacity: 1;
+}
+.bank-form select option { background: #15171d; }
+.bank-line { grid-template-columns: 1fr auto; align-items: center; }
+.bank-line small { grid-column: 1; }
+.bank-mini {
+  grid-column: 2; grid-row: 2 / span 2; justify-self: end; padding: 7px 12px; border: 0; border-radius: 10px;
+  background: var(--app-accent); color: #fff; font: 700 12px inherit; font-family: inherit; cursor: pointer;
+}
+.bank-back { justify-self: start; padding: 4px 0; border: 0; background: none; color: var(--app-accent); font: 600 14px inherit; font-family: inherit; cursor: pointer; }
+.bank-note { margin: 6px 2px; font-size: 12px; opacity: 0.65; }
+
 .garage-row {
   display: flex !important;
   align-items: center;

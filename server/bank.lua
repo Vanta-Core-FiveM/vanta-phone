@@ -17,7 +17,7 @@ local skipNextLog = {} -- [src] = true while a transfer writes its own entries
 
 -- Every change to a bank balance, from any resource
 AddEventHandler('Vanta:Server:OnMoneyChange', function(src, moneyType, amount, action, reason)
-    if moneyType ~= 'bank' or skipNextLog[src] or action == 'set' then return end
+    if moneyType ~= 'bank' or skipNextLog[src] or action == 'set' or GetResourceState('vanta-banking') == 'started' then return end
     local Player = Phone.Player(src)
     if not Player then return end
     local signed = action == 'remove' and -amount or amount
@@ -66,4 +66,34 @@ Phone.Callback('bankTransfer', function(src, Player, data)
     TriggerEvent('qb-log:server:CreateLog', 'banking', 'Phone transfer', 'green',
         ('%s (%s) sent $%d to %s (%s)'):format(fromName, Player.PlayerData.citizenid, amount, toName, target.PlayerData.citizenid))
     return { ok = true, bank = Player.PlayerData.money.bank }
+end)
+
+-- ── With vanta-banking ─────────────────────────────────────────────────────
+-- When vanta-banking is running, the Bank app is a front end for it: every account you can use, its
+-- statements, transfers to account or phone numbers, bills, cards and loan repayments. vanta-banking
+-- checks every action itself (the phone can't deposit, withdraw cash, open accounts or take loans).
+
+local function fullBank() return GetResourceState('vanta-banking') == 'started' end
+
+-- what the phone may ask vanta-banking for
+local BANK_ACTIONS = {
+    Statements = true, Transfer = true, Cards = true, FreezeCard = true,
+    Invoices = true, PayInvoice = true, Loans = true, RepayLoan = true,
+}
+
+Phone.Callback('bankFull', function(src)
+    if not fullBank() then return { full = false } end
+    local overview = exports['vanta-banking']:Phone(src, 'Overview', {})
+    if type(overview) ~= 'table' or overview.error then return { full = false } end
+    overview.full = true
+    return overview
+end)
+
+Phone.Callback('bankAction', function(src, _, data)
+    if not fullBank() then return { error = 'error' } end
+    local action = tostring(data.action or '')
+    if not BANK_ACTIONS[action] then return { error = 'error' } end
+    if not Phone.RateLimit(src, 'bank:' .. action, 1) then return { error = 'slow' } end
+    local args = type(data.args) == 'table' and data.args or {}
+    return exports['vanta-banking']:Phone(src, action, args)
 end)

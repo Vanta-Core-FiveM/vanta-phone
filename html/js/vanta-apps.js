@@ -715,18 +715,148 @@ window.VantaApps = function VantaApps(api, R) {
     });
   };
 
+  // ── Bank, with vanta-banking: accounts, statements, transfers, bills, cards and loans ──
+  const BANK_ERRORS = {
+    access: "You can't use that account", no_account: 'No account or phone number found', same_account: "That's the same account",
+    member_limit: "That's over your daily limit for this account", funds: 'Not enough money in that account',
+    branch_only: 'Do that at a bank branch', no_invoice: 'That bill is already paid or gone', has_loan: 'You already have a loan',
+    not_ready: 'The bank is starting up, try again', amount: 'Enter a valid amount', slow: 'Slow down a little',
+  };
+  const bankError = (res) => BANK_ERRORS[res?.error] || ERRORS[res?.error] || 'Something went wrong';
+  const bankState = { tab: 'accounts', account: null, statements: null, invoices: null, cards: null };
+  const bankCall = (action, args) => rpc('bankAction', { action, args: args || {} });
+
+  function renderFullBank() {
+    const b = bank;
+    const s = bankState;
+    const tabs = [['accounts', 'Accounts'], ['send', 'Send'], ['bills', `Bills${b.unpaid ? ` (${b.unpaid})` : ''}`], ['cards', 'Cards'], ['loan', 'Loan']];
+    // asks for a list the first time a tab needs it; true while it's on its way
+    const load = (key, action, args) => {
+      if (s[key]) return false;
+      s[key] = { loading: true };
+      bankCall(action, args).then((res) => { s[key] = res || {}; rerenderIf('bank'); });
+      return true;
+    };
+    const loading = (key) => !s[key] || s[key].loading;
+    let body = '';
+    if (s.tab === 'accounts' && s.account == null) {
+      body = (b.accounts || []).map((acc) => `
+        <button type="button" class="capp-row" data-bacct="${a(acc.ref)}">
+          <strong>${h(acc.label)}${acc.frozen ? ' · frozen' : ''}</strong>
+          <span>${h(formatMoney(acc.balance))}</span>
+          <small>${h(acc.number || '')} · ${h(acc.type)}${acc.role !== 'manage' ? ` · ${h(acc.role)}` : ''}</small>
+        </button>`).join('');
+    } else if (s.tab === 'accounts') {
+      const acc = (b.accounts || []).find((x) => String(x.ref) === String(s.account)) || {};
+      load('statements', 'Statements', { account: s.account });
+      const rows = loading('statements') ? '' : (s.statements.statements || []).map((t) => `
+        <div class="capp-row static">
+          <strong>${h(t.reason || t.kind)}</strong>
+          <span class="${t.amount < 0 ? 'neg' : 'pos'}">${h(formatMoney(t.amount))}</span>
+          <small>${h(formatTime(t.at))}${t.actor_name ? ` · ${h(t.actor_name)}` : ''}</small>
+        </div>`).join('');
+      body = `<button type="button" class="bank-back" data-bback>‹ All accounts</button>
+        <section class="bank-card"><small>${h(acc.label || '')} · ${h(acc.number || '')}</small><strong>${h(formatMoney(acc.balance || 0))}</strong></section>
+        <h3>Statement</h3>${loading('statements') ? '<div class="capp-empty">Loading…</div>' : rows || '<div class="capp-empty">No activity yet</div>'}`;
+    } else if (s.tab === 'send') {
+      const from = (b.accounts || []).filter((x) => x.role === 'manage' || x.role === 'withdraw');
+      body = `<form class="bank-form" data-bank="send">
+          <label>From<select data-f="from">${from.map((x) => `<option value="${a(x.ref)}">${h(x.label)} · ${h(formatMoney(x.balance))}</option>`).join('')}</select></label>
+          <label>To<input data-f="to" placeholder="Account or phone number" maxlength="20" autocomplete="off" /></label>
+          <label>Amount<input data-f="amount" inputmode="numeric" maxlength="9" autocomplete="off" /></label>
+          <label>Reference<input data-f="reason" maxlength="80" autocomplete="off" placeholder="Optional" /></label>
+          <button type="submit" class="capp-primary">Send money</button>
+        </form>`;
+    } else if (s.tab === 'bills') {
+      load('invoices', 'Invoices');
+      body = loading('invoices') ? '<div class="capp-empty">Loading…</div>' : (s.invoices.invoices || []).map((inv) => `
+        <div class="capp-row static bank-line">
+          <strong>${h(inv.sender_name)}${inv.kind === 'fine' ? ' · fine' : ''}</strong>
+          <span class="neg">${h(formatMoney(inv.amount))}</span>
+          <small>${h(inv.reason || '')}${inv.late ? ' · late fee added' : ''}</small>
+          ${inv.status === 'unpaid' ? `<button type="button" class="bank-mini" data-bpay="${a(inv.id)}">Pay</button>` : `<small>${h(inv.status)}</small>`}
+        </div>`).join('') || '<div class="capp-empty">No bills</div>';
+    } else if (s.tab === 'cards') {
+      load('cards', 'Cards');
+      body = loading('cards') ? '<div class="capp-empty">Loading…</div>' : ((s.cards.cards || []).map((c) => `
+        <div class="capp-row static bank-line">
+          <strong>•••• ${h(c.last4)}</strong>
+          <span>${c.frozen ? 'Frozen' : 'Active'}</span>
+          <small>${h(c.account)}</small>
+          <button type="button" class="bank-mini" data-bfreeze="${a(c.id)}" data-frozen="${c.frozen ? 1 : 0}">${c.frozen ? 'Unfreeze' : 'Freeze'}</button>
+        </div>`).join('') || '<div class="capp-empty">No cards</div>') + '<p class="bank-note">Order new cards and change your PIN at a bank branch.</p>';
+    } else if (s.tab === 'loan') {
+      const loan = b.loan;
+      body = `<section class="bank-card"><small>Credit score</small><strong>${h(b.score)}</strong><span>Range ${h(b.scoreMin)}–${h(b.scoreMax)}</span></section>` +
+        (loan ? `<div class="capp-row static"><strong>Owed</strong><span class="neg">${h(formatMoney(loan.owed))}</span>
+            <small>${h(formatMoney(loan.installment))} per payment${loan.missed ? ` · ${h(loan.missed)} missed` : ''}${loan.status === 'defaulted' ? ' · defaulted' : ''}</small></div>
+          <form class="bank-form" data-bank="repay"><label>Repay<input data-f="amount" inputmode="numeric" maxlength="9" value="${a(loan.owed)}" /></label>
+          <button type="submit" class="capp-primary">Repay</button></form>`
+          : '<p class="bank-note">You have no loan. Loans are taken out at a bank branch.</p>');
+    }
+    paint(`
+      <div class="capp bank-app">
+        <header class="capp-top"><div><p class="capp-kicker">Vanta Bank</p><h1>${h(b.name || 'Bank')}</h1></div>
+          <button type="button" class="capp-fab capp-fab--sm" data-bank="refresh" title="Refresh">↻</button></header>
+        <nav class="bank-tabs">${tabs.map(([id, label]) => `<button type="button" data-btab="${id}" class="${s.tab === id ? 'is-active' : ''}">${h(label)}</button>`).join('')}</nav>
+        <section class="capp-section">${body}</section>
+      </div>`);
+    const reload = () => { bank = null; Object.assign(bankState, { statements: null, invoices: null, cards: null }); R.bank(); };
+    bind((signal) => {
+      click($('[data-bank="refresh"]'), reload, signal);
+      $$('[data-btab]').forEach((btn) => click(btn, () => { s.tab = btn.dataset.btab; s.account = null; s.statements = null; R.bank(); }, signal));
+      $$('[data-bacct]').forEach((btn) => click(btn, () => { s.account = btn.dataset.bacct; s.statements = null; R.bank(); }, signal));
+      click($('[data-bback]'), () => { s.account = null; R.bank(); }, signal);
+      $$('[data-bpay]').forEach((btn) => click(btn, async () => {
+        const res = await bankCall('PayInvoice', { invoice: Number(btn.dataset.bpay) });
+        if (!res || res.error) return notify('Bank', bankError(res));
+        notify('Bank', 'Bill paid');
+        reload();
+      }, signal));
+      $$('[data-bfreeze]').forEach((btn) => click(btn, async () => {
+        const res = await bankCall('FreezeCard', { card: Number(btn.dataset.bfreeze), frozen: btn.dataset.frozen !== '1' });
+        if (!res || res.error) return notify('Bank', bankError(res));
+        s.cards = null;
+        R.bank();
+      }, signal));
+      $('[data-bank="send"]')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const f = (k) => $(`[data-bank="send"] [data-f="${k}"]`).value;
+        const amount = Math.floor(Number(f('amount').replace(/[^0-9]/g, '')));
+        const to = f('to').replace(/\s/g, '');
+        if (!to || !amount) return notify('Bank', BANK_ERRORS.amount);
+        const res = await bankCall('Transfer', { from: f('from'), to, amount, reason: f('reason') });
+        if (!res || res.error) return notify('Bank', bankError(res));
+        notify('Bank', `Sent ${formatMoney(amount)}`);
+        reload();
+      }, { signal });
+      $('[data-bank="repay"]')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const amount = Math.floor(Number($('[data-bank="repay"] [data-f="amount"]').value.replace(/[^0-9]/g, '')));
+        const res = await bankCall('RepayLoan', { amount });
+        if (!res || res.error) return notify('Bank', bankError(res));
+        notify('Bank', `Repaid ${formatMoney(amount)}`);
+        reload();
+      }, { signal });
+    });
+  }
+
   // ── Bank ──
   let bank = null;
 
   R.bank = function renderBank() {
     if (!bank) {
       paint(`<div class="capp bank-app"><header class="capp-top"><div><p class="capp-kicker">Finance</p><h1>Bank</h1></div></header><div class="capp-empty">Loading…</div></div>`);
-      rpc('bankLoad').then((res) => {
-        bank = res || { bank: 0, cash: 0, history: [] };
-        rerenderIf('bank');
+      rpc('bankFull').then((full) => {
+        if (full && full.full) { bank = full; return rerenderIf('bank'); }
+        return rpc('bankLoad').then((res) => {
+          bank = res || { bank: 0, cash: 0, history: [] };
+          rerenderIf('bank');
+        });
       });
       return;
     }
+    if (bank.full) return renderFullBank();
     paint(`
       <div class="capp bank-app">
         <header class="capp-top"><div><p class="capp-kicker">Finance</p><h1>Bank</h1></div>

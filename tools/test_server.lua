@@ -36,7 +36,8 @@ end
 function CreateThread() end
 function Wait() end
 function GetCurrentResourceName() return 'vanta-phone' end
-function GetResourceState(name) return name == 'pma-voice' and 'started' or 'missing' end
+local banking = false
+function GetResourceState(name) return (name == 'pma-voice' or (banking and name == 'vanta-banking')) and 'started' or 'missing' end
 function GetConvar(_, d) return d end
 local vecMeta = {}
 vecMeta.__sub = function(a, b) return setmetatable({ x = a.x - b.x, y = a.y - b.y, z = a.z - b.z }, vecMeta) end
@@ -297,6 +298,26 @@ check('camera not set up without screenshot-basic and a key', call(1, 'cameraSho
 local decoded = Phone.Base64Decode('SGVsbG8sIFZhbnRhIQ==')
 check('base64 decoder', decoded == 'Hello, Vanta!', decoded)
 check('base64 decoder, no padding', Phone.Base64Decode('YWI') == 'ab' and Phone.Base64Decode('YWJj') == 'abc')
+
+-- ── Bank app with vanta-banking ──
+local bankCalls = {}
+resources['vanta-banking'] = { Phone = function(_, src, action, data)
+    bankCalls[#bankCalls + 1] = { src = src, action = action, data = data }
+    if action == 'Overview' then return { name = 'x', accounts = {} } end
+    return { ok = true }
+end }
+check('without vanta-banking the phone keeps its own bank', call(1, 'bankFull', {}).full == false)
+banking = true
+check('with vanta-banking the app uses it', call(1, 'bankFull', {}).full == true)
+now = now + 5000
+check('statements are passed on', call(1, 'bankAction', { action = 'Statements', args = { account = 'checking' } }).ok and bankCalls[#bankCalls].action == 'Statements' and bankCalls[#bankCalls].src == 1)
+local before = #bankCalls
+for _, action in ipairs({ 'Withdraw', 'Deposit', 'TakeLoan', 'OpenAccount', 'Close', 'OrderCard', 'Overview' }) do
+    now = now + 5000
+    check('the phone refuses ' .. action, call(1, 'bankAction', { action = action }).error == 'error')
+end
+check('refused actions never reach the bank', #bankCalls == before)
+banking = false
 
 realPrint(('%d passed, %d failed'):format(passes, failures))
 os.exit(failures == 0 and 0 or 1)

@@ -13,7 +13,9 @@ Everything is real data:
   they choose whether to save it.
 - **Texts** are stored, so they arrive even if the other person was offline. **Calls** ring the other phone
   and connect through pma-voice.
-- **Bank** shows the real balance and every change to it, and sends money by phone number.
+- **Bank** shows the real balance and every change to it, and sends money by phone number. With
+  [vanta-banking](https://github.com/Vanta-Core-FiveM/vanta-banking) it shows every account you can use and its
+  statement, sends to account or phone numbers, pays bills, freezes cards and repays loans.
 - **Garage** lists the character's vehicles from `player_vehicles` and can set a GPS waypoint to one that's out.
 - **Jobs** shows the job and duty, and lets players take the jobs in `Config.Jobs.SelfService`.
 - **Social apps** are shared by the whole city. Weazel News stories can only be published by reporters;
@@ -98,5 +100,5 @@ stands in for the server).
 lua tools/test_server.lua
 ```
 
-Runs the server code against fake natives and a fake database (58 checks: calls, texts, sharing numbers, bank,
+Runs the server code against fake natives and a fake database (69 checks: calls, texts, sharing numbers, bank, phone banking,
 jobs, social apps, saved data, devices).
