@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="referrer" content="origin" />
+    <title>Vanta Phone</title>
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <div id="devices" class="devices">
+      <section class="device-wrap">
+        <div class="preview-label">Phone</div>
+        <div id="phone" class="phone-frame device-frame" data-device="phone" hidden>
+          <div class="device-screen" data-el="screen">
+            <header class="status-bar" data-el="status-bar">
+              <div class="status-left">
+                <span data-el="status-time">00:00</span>
+                <span data-el="status-notif" class="status-notif" hidden aria-hidden="true"></span>
+              </div>
+              <div class="status-right">
+                <svg class="status-icon" viewBox="0 0 18 13" aria-hidden="true"><rect x="0" y="9" width="3" height="4" rx="1" fill="currentColor"/><rect x="5" y="6" width="3" height="7" rx="1" fill="currentColor"/><rect x="10" y="3" width="3" height="10" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="13" rx="1" fill="currentColor"/></svg>
+                <svg class="status-icon" viewBox="0 0 18 13" aria-hidden="true"><path fill="currentColor" d="M9 13 6.2 9.6a4.6 4.6 0 0 1 5.6 0L9 13Zm-4.2-5L3 5.9a9.4 9.4 0 0 1 12 0L13.2 8a6.7 6.7 0 0 0-8.4 0ZM1.7 4.3 0 2.2a14 14 0 0 1 18 0l-1.7 2.1a11.3 11.3 0 0 0-14.6 0Z"/></svg>
+                <span class="status-battery" data-el="status-battery">100%</span>
+                <svg class="status-icon" viewBox="0 0 27 13" aria-hidden="true"><rect x="0.5" y="0.5" width="22" height="12" rx="3.5" fill="none" stroke="currentColor" stroke-opacity="0.5"/><rect x="2" y="2" width="19" height="9" rx="2.2" fill="currentColor"/><path fill="currentColor" fill-opacity="0.5" d="M24 4.5v4c.9-.3 1.6-1.1 1.6-2s-.7-1.7-1.6-2Z"/></svg>
+              </div>
+            </header>
+            <div data-el="notif-gesture" class="notif-gesture" aria-label="Swipe down for notifications"></div>
+            <div data-el="notif-toast" class="notif-toast" hidden></div>
+
+            <div data-el="security" class="security-overlay" hidden></div>
+
+            <button type="button" data-el="edge-handle" class="edge-handle" aria-label="Edge panel"></button>
+            <aside data-el="edge-panel" class="edge-panel" hidden></aside>
+
+            <div data-el="notif-drawer" class="notification-drawer" hidden>
+              <div class="notification-panel">
+                <div class="notif-header">
+                  <h2>Notifications</h2>
+                  <div class="notif-actions">
+                    <button type="button" data-el="notif-clear">Clear all</button>
+                    <button type="button" data-el="notif-close" class="icon-btn" aria-label="Close">✕</button>
+                  </div>
+                </div>
+                <div data-el="notif-list" class="notif-list"></div>
+                <div class="notif-handle"></div>
+              </div>
+              <div data-el="notif-backdrop" class="notif-backdrop"></div>
+            </div>
+
+            <main data-el="stage" class="app-stage"></main>
+
+            <nav class="nav-bar" data-el="nav-bar">
+              <button type="button" class="nav-btn" data-el="nav-recents" aria-label="Recents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M4 12h16"/></svg></button>
+              <button type="button" class="nav-btn" data-el="nav-home" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg></button>
+              <button type="button" class="nav-btn" data-el="nav-back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg></button>
+            </nav>
+            <div data-el="nav-gesture" class="nav-gesture" aria-label="Swipe up for navigation"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="device-wrap">
+        <div class="preview-label">Tablet</div>
+        <div id="tablet" class="tablet-frame device-frame" data-device="tablet" hidden>
+          <div class="device-screen tablet-screen" data-el="screen">
+            <header class="status-bar" data-el="status-bar">
+              <div class="status-left">
+                <span data-el="status-time">00:00</span>
+                <span data-el="status-notif" class="status-notif" hidden aria-hidden="true"></span>
+              </div>
+              <div class="status-right">
+                <svg class="status-icon" viewBox="0 0 18 13" aria-hidden="true"><rect x="0" y="9" width="3" height="4" rx="1" fill="currentColor"/><rect x="5" y="6" width="3" height="7" rx="1" fill="currentColor"/><rect x="10" y="3" width="3" height="10" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="13" rx="1" fill="currentColor"/></svg>
+                <svg class="status-icon" viewBox="0 0 18 13" aria-hidden="true"><path fill="currentColor" d="M9 13 6.2 9.6a4.6 4.6 0 0 1 5.6 0L9 13Zm-4.2-5L3 5.9a9.4 9.4 0 0 1 12 0L13.2 8a6.7 6.7 0 0 0-8.4 0ZM1.7 4.3 0 2.2a14 14 0 0 1 18 0l-1.7 2.1a11.3 11.3 0 0 0-14.6 0Z"/></svg>
+                <span class="status-battery" data-el="status-battery">100%</span>
+                <svg class="status-icon" viewBox="0 0 27 13" aria-hidden="true"><rect x="0.5" y="0.5" width="22" height="12" rx="3.5" fill="none" stroke="currentColor" stroke-opacity="0.5"/><rect x="2" y="2" width="19" height="9" rx="2.2" fill="currentColor"/><path fill="currentColor" fill-opacity="0.5" d="M24 4.5v4c.9-.3 1.6-1.1 1.6-2s-.7-1.7-1.6-2Z"/></svg>
+              </div>
+            </header>
+            <div data-el="notif-gesture" class="notif-gesture" aria-label="Swipe down for notifications"></div>
+            <div data-el="notif-toast" class="notif-toast" hidden></div>
+
+            <div data-el="security" class="security-overlay" hidden></div>
+
+            <button type="button" data-el="edge-handle" class="edge-handle" aria-label="Edge panel"></button>
+            <aside data-el="edge-panel" class="edge-panel" hidden></aside>
+
+            <div data-el="notif-drawer" class="notification-drawer" hidden>
+              <div class="notification-panel">
+                <div class="notif-header">
+                  <h2>Notifications</h2>
+                  <div class="notif-actions">
+                    <button type="button" data-el="notif-clear">Clear all</button>
+                    <button type="button" data-el="notif-close" class="icon-btn" aria-label="Close">✕</button>
+                  </div>
+                </div>
+                <div data-el="notif-list" class="notif-list"></div>
+                <div class="notif-handle"></div>
+              </div>
+              <div data-el="notif-backdrop" class="notif-backdrop"></div>
+            </div>
+
+            <main data-el="stage" class="app-stage"></main>
+
+            <nav class="nav-bar" data-el="nav-bar">
+              <button type="button" class="nav-btn" data-el="nav-recents" aria-label="Recents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M4 12h16"/></svg></button>
+              <button type="button" class="nav-btn" data-el="nav-home" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg></button>
+              <button type="button" class="nav-btn" data-el="nav-back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg></button>
+            </nav>
+            <div data-el="nav-gesture" class="nav-gesture" aria-label="Swipe up for navigation"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script src="js/vstore.js"></script>
+    <script src="js/html2canvas.min.js"></script>
+    <script src="js/maps.js"></script>
+    <script src="js/store.js"></script>
+    <script src="js/vanta-apps.js"></script>
+    <script src="js/common-apps.js"></script>
+    <script src="js/preview.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>
