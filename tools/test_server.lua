@@ -319,5 +319,19 @@ end
 check('refused actions never reach the bank', #bankCalls == before)
 banking = false
 
+-- ── every server call the page can make is let through by the client ──
+do
+    local f = assert(io.open('client/main.lua', 'rb'))
+    local client = f:read('a')
+    f:close()
+    local list = client:match('local RPC = (%b{})') or ''
+    for name in pairs(callbacks) do
+        local short = name:match('^vanta%-phone:(.+)$')
+        if short and short ~= 'canOpen' then
+            check('the client lets the page call ' .. short, list:find('[%s,{]' .. short .. ' = true') ~= nil)
+        end
+    end
+end
+
 realPrint(('%d passed, %d failed'):format(passes, failures))
 os.exit(failures == 0 and 0 or 1)

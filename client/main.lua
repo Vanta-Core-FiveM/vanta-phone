@@ -148,7 +148,7 @@ local RPC = {
     messagesLoad = true, messagesSend = true, messagesRead = true,
     contactShare = true,
     callStart = true, callAnswer = true, callHangup = true, callsLoad = true,
-    bankLoad = true, bankTransfer = true,
+    bankLoad = true, bankTransfer = true, bankFull = true, bankAction = true,
     garageLoad = true, garageLocate = true,
     jobsLoad = true, jobsDuty = true, jobsTake = true,
     socialFeed = true, socialPost = true, socialLike = true, socialComment = true, socialDelete = true,

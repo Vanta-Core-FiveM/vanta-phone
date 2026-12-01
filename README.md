@@ -100,5 +100,5 @@ stands in for the server).
 lua tools/test_server.lua
 ```
 
-Runs the server code against fake natives and a fake database (69 checks: calls, texts, sharing numbers, bank, phone banking,
+Runs the server code against fake natives and a fake database (98 checks: calls, texts, sharing numbers, bank, phone banking,
 jobs, social apps, saved data, devices).
