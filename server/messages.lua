@@ -13,7 +13,7 @@ Phone.Callback('messagesLoad', function(_, Player)
     local texts = {}
     for i = #rows, 1, -1 do
         local r = rows[i]
-        texts[#texts + 1] = { id = r.id, from = r.sender, to = r.receiver, text = r.body, read = r.is_read == 1, at = r.at }
+        texts[#texts + 1] = { id = r.id, from = r.sender, to = r.receiver, text = r.body, read = r.is_read == true or r.is_read == 1, at = r.at } -- oxmysql returns TINYINT(1) as a boolean
     end
     return { number = number, texts = texts }
 end)
