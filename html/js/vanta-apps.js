@@ -6,6 +6,109 @@
  * built-in apps use (paint, bind, escaping, the per-character store) plus `rpc(name, args)`, which asks
  * the server (each call is checked there), and `on(event, fn)` for live events (texts, calls, posts).
  */
+/**
+ * Call tones, made with Web Audio (no sound files): the ringtone when someone calls you, and the
+ * ring-back tone you hear while calling someone. One player for the whole page, so the phone and the
+ * tablet never ring twice; start() of the tone that's already playing does nothing.
+ */
+window.VantaTones = window.VantaTones || (() => {
+  let ctx = null;
+  let timer = null;
+  let current = null;
+  let master = null;
+
+  function audio() {
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      ctx = new AC();
+      master = ctx.createGain();
+      master.gain.value = 0.6;
+      master.connect(ctx.destination);
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+
+  // a short struck note (marimba-like): fast attack, quick fade
+  function pluck(c, freq, at, vol) {
+    [[1, 'sine', vol, 0.45], [4, 'sine', vol * 0.18, 0.12]].forEach(([mult, type, v, len]) => {
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = type;
+      o.frequency.value = freq * mult;
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(v, at + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+      o.connect(g).connect(master);
+      o.start(at);
+      o.stop(at + len + 0.05);
+    });
+  }
+
+  // a held tone (the line ringing): steady, with soft edges
+  function hold(c, freqs, at, dur, vol) {
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.linearRampToValueAtTime(vol, at + 0.03);
+    g.gain.setValueAtTime(vol, at + dur - 0.05);
+    g.gain.linearRampToValueAtTime(0.0001, at + dur);
+    g.connect(master);
+    freqs.forEach((f) => {
+      const o = c.createOscillator();
+      o.frequency.value = f;
+      o.connect(g);
+      o.start(at);
+      o.stop(at + dur + 0.05);
+    });
+  }
+
+  const TONES = {
+    // incoming: a bright two-bar marimba phrase, repeating
+    ring: {
+      every: 2400,
+      play(c, t) {
+        const E6 = 1318.5, C6 = 1046.5, G5 = 784, G6 = 1568;
+        [[E6, 0], [C6, 0.15], [G5, 0.3], [C6, 0.45], [E6, 0.6], [G6, 0.75], [E6, 0.9]].forEach(([f, d]) => pluck(c, f, t + d, 0.35));
+      },
+    },
+    // outgoing: the standard ring-back (440 + 480 Hz, 2 s on, 4 s off)
+    ringback: {
+      every: 6000,
+      play(c, t) { hold(c, [440, 480], t, 2, 0.12); },
+    },
+  };
+
+  function stop() {
+    clearInterval(timer);
+    timer = null;
+    current = null;
+    if (master && ctx) {
+      // cut whatever is still sounding
+      master.gain.cancelScheduledValues(ctx.currentTime);
+      master.gain.setValueAtTime(0, ctx.currentTime);
+      master.disconnect();
+      master = ctx.createGain();
+      master.gain.value = 0.6;
+      master.connect(ctx.destination);
+    }
+  }
+
+  function start(kind) {
+    if (current === kind) return;
+    stop();
+    const c = audio();
+    const tone = TONES[kind];
+    if (!c || !tone) return;
+    current = kind;
+    const run = () => tone.play(c, c.currentTime + 0.05);
+    run();
+    timer = setInterval(run, tone.every);
+  }
+
+  return { start, stop, playing: () => current };
+})();
+
 window.VantaApps = function VantaApps(api, R) {
   const { paint, bind, loadJson, saveJson, notify, uid, formatTime, formatMoney, rpc } = api;
   const h = api.escapeHtml;
@@ -383,6 +486,7 @@ window.VantaApps = function VantaApps(api, R) {
       notify('Phone', errorText(res));
     } else if (phone.call) {
       phone.call.id = res.id;
+      if (phone.call.state === 'outgoing') window.VantaTones.start('ringback');
     }
     phone.recents = null;
     rerenderIf('phone');
@@ -390,10 +494,12 @@ window.VantaApps = function VantaApps(api, R) {
 
   api.on('incomingCall', (call) => {
     phone.call = { id: call.id, number: call.number, state: 'incoming' };
+    window.VantaTones.start('ring');
     notify('Incoming call', nameFor(call.number));
     rerenderIf('phone');
   });
   api.on('callStarted', ({ id }) => {
+    window.VantaTones.stop();
     if (!phone.call) return;
     phone.call.id = id;
     phone.call.state = 'active';
@@ -402,6 +508,7 @@ window.VantaApps = function VantaApps(api, R) {
     rerenderIf('phone');
   });
   api.on('callEnded', ({ status }) => {
+    window.VantaTones.stop();
     if (phone.call) notify('Phone', CALL_STATUS[status] || 'Call ended');
     phone.call = null;
     phone.recents = null;
@@ -425,8 +532,12 @@ window.VantaApps = function VantaApps(api, R) {
         </div>
       </div>`);
     bind((signal) => {
-      click($('[data-call="answer"]'), () => rpc('callAnswer', { id: c.id }), signal);
+      click($('[data-call="answer"]'), () => {
+        window.VantaTones.stop(); // stop ringing straight away, before the server confirms
+        rpc('callAnswer', { id: c.id });
+      }, signal);
       click($('[data-call="hangup"]'), () => {
+        window.VantaTones.stop();
         if (c.id) rpc('callHangup', { id: c.id });
         else phone.call = null;
         rerenderIf('phone');

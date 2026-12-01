@@ -203,31 +203,20 @@ RegisterNetEvent('vanta-phone:client:text', function(message, senderName)
     end
 end)
 
+-- The ringtone and ring-back tone are played by the page (html/js/vanta-apps.js), which starts and stops
+-- them with the call. (The game's looping ring sound couldn't be stopped once started.)
 RegisterNetEvent('vanta-phone:client:incomingCall', function(call)
     SendNUIMessage({ action = 'incomingCall', data = call })
     if not open.phone then
         Core.Functions.Notify(('Incoming call from %s. Open your phone to answer'):format(call.number), 'primary', 8000)
     end
-    CreateThread(function()
-        -- ring until it's answered or ends
-        local ringing = true
-        local handler = AddEventHandler('vanta-phone:client:ringStop', function() ringing = false end)
-        for _ = 1, Config.Calls.RingSeconds do
-            if not ringing then break end
-            PlaySoundFrontend(-1, 'Remote_Ring', 'Phone_SoundSet_Michael', true)
-            Wait(1000)
-        end
-        RemoveEventHandler(handler)
-    end)
 end)
 
 RegisterNetEvent('vanta-phone:client:callStarted', function(id)
-    TriggerEvent('vanta-phone:client:ringStop')
     SendNUIMessage({ action = 'callStarted', data = { id = id } })
 end)
 
 RegisterNetEvent('vanta-phone:client:callEnded', function(id, status)
-    TriggerEvent('vanta-phone:client:ringStop')
     SendNUIMessage({ action = 'callEnded', data = { id = id, status = status } })
 end)
 
