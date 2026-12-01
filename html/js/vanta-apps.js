@@ -1133,7 +1133,7 @@ window.VantaApps = function VantaApps(api, R) {
   };
   let lastWeather = '';
   api.on('world', (w) => {
-    const key = `${w.weather}|${w.zone}`;
+    const key = `${w.weather}|${w.zone}|${w.temperature?.now ?? ''}`;
     if (key !== lastWeather) {
       lastWeather = key;
       rerenderIf('weather');
@@ -1143,13 +1143,22 @@ window.VantaApps = function VantaApps(api, R) {
   R.weather = function renderWeather() {
     const w = window.VantaWorld?.get?.() || {};
     const cond = w.weather || 'Clear';
-    const [lo, hi] = WEATHER_TEMP[cond] || [68, 76];
     const hour = w.hour ?? new Date().getHours();
-    const now = Math.round(lo + (hi - lo) * Math.max(0, Math.sin(((hour - 6) / 24) * Math.PI * 2)));
-    const hourly = Array.from({ length: 8 }, (_, i) => {
-      const hr = (hour + i) % 24;
-      return { h: `${hr}:00`, t: Math.round(lo + (hi - lo) * Math.max(0, Math.sin(((hr - 6) / 24) * Math.PI * 2))) };
-    });
+    // vanta-weathersync's synced temperature when it's running; otherwise a made-up one for the weather
+    const synced = w.temperature && typeof w.temperature.now === 'number' ? w.temperature : null;
+    let lo, hi, now, hourly;
+    if (synced) {
+      [lo, hi, now] = [synced.low, synced.high, synced.now];
+      hourly = (synced.hourly || []).map((t, i) => ({ h: `${(hour + i) % 24}:00`, t }));
+    } else {
+      [lo, hi] = WEATHER_TEMP[cond] || [68, 76];
+      now = Math.round(lo + (hi - lo) * Math.max(0, Math.sin(((hour - 6) / 24) * Math.PI * 2)));
+      hourly = Array.from({ length: 8 }, (_, i) => {
+        const hr = (hour + i) % 24;
+        return { h: `${hr}:00`, t: Math.round(lo + (hi - lo) * Math.max(0, Math.sin(((hr - 6) / 24) * Math.PI * 2))) };
+      });
+    }
+    const unit = synced && synced.unit === 'C' ? 'C' : 'F';
     paint(`
       <div class="capp weather-app" data-cond="${a(cond)}">
         <header class="capp-top"><div><p class="capp-kicker">Lifestyle</p><h1>Weather</h1></div></header>
@@ -1163,7 +1172,7 @@ window.VantaApps = function VantaApps(api, R) {
         <section class="weather-stats">
           <div><span>Street</span><strong>${h(w.street || '—')}</strong></div>
           <div><span>Conditions</span><strong>${h(cond)}</strong></div>
-          <div><span>UV Index</span><strong>${hi > 85 ? 'High' : 'Moderate'}</strong></div>
+          <div><span>UV Index</span><strong>${hi > (unit === 'C' ? 29 : 85) ? 'High' : 'Moderate'}</strong></div>
         </section>
       </div>`);
   };

@@ -73,6 +73,18 @@ local WEATHER = {
     [`SNOW`] = 'Snow', [`SNOWLIGHT`] = 'Light snow', [`BLIZZARD`] = 'Blizzard', [`HALLOWEEN`] = 'Spooky', [`NEUTRAL`] = 'Mild',
 }
 
+-- The temperature from vanta-weathersync, if it's running: now, the
+-- next 8 hours, and the day's high (15:00) and low (03:00). Without one, the page makes up its own.
+local function syncedTemperature(hour)
+    if GetResourceState('vanta-weathersync') ~= 'started' then return nil end
+    local ok, now = pcall(function() return exports['vanta-weathersync']:getTemperature() end)
+    if not ok or not now then return nil end
+    local at = function(h) return exports['vanta-weathersync']:getTemperatureAt(h % 24) end
+    local hourly = {}
+    for i = 0, 7 do hourly[#hourly + 1] = at(hour + i) end
+    return { now = now, unit = exports['vanta-weathersync']:getTemperatureUnit(), hourly = hourly, high = at(15), low = at(3) }
+end
+
 local function liveLoop()
     CreateThread(function()
         while anyOpen() do
@@ -89,6 +101,7 @@ local function liveLoop()
                     minute = GetClockMinutes(),
                     gameTime = Config.UseGameTime,
                     weather = WEATHER[GetPrevWeatherTypeHashName()] or 'Clear',
+                    temperature = syncedTemperature(GetClockHours()),
                     street = GetStreetNameFromHashKey(GetStreetNameAtCoord(coords.x, coords.y, coords.z)),
                     zone = GetLabelText(GetNameOfZone(coords.x, coords.y, coords.z)),
                 },
