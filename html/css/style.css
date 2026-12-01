@@ -6668,3 +6668,31 @@ body.reduce-motion *::after,
 }
 .phone-app .capp-empty h1 { font-size: 26px; }
 .phone-hangup { background: #e5484d !important; }
+
+/* vanta-phone: the bar above the device for moving it (in game only) */
+.device-handle {
+  position: relative;
+  width: 140px;
+  height: 20px;
+  margin: 0 auto;
+  border-radius: 10px;
+  background: rgba(14, 16, 22, 0.88);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 6px 18px rgba(0, 0, 0, 0.45);
+  cursor: grab;
+  touch-action: none;
+}
+.device-handle::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 4px;
+  margin: -2px 0 0 -22px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.55);
+}
+.device-handle:hover::after,
+.device-handle.dragging::after { background: #fff; }
+.device-handle.dragging { cursor: grabbing; }
+body.browser-preview .device-handle { display: none; }

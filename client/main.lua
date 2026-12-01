@@ -118,7 +118,10 @@ local function openDevice(device)
     if anyOpen() then close(device == 'phone' and 'tablet' or 'phone') end
     open[device] = true
     SetNuiFocus(true, true)
-    SendNUIMessage({ action = device == 'phone' and 'openPhone' or 'openTablet', data = { sourceId = GetPlayerServerId(PlayerId()) } })
+    SendNUIMessage({ action = device == 'phone' and 'openPhone' or 'openTablet', data = {
+        sourceId = GetPlayerServerId(PlayerId()),
+        closeKey = device == 'phone' and Config.Phone.Key or nil, -- the page closes on this key (and Escape)
+    } })
     holdDevice(device)
     liveLoop()
     guardLoop()

@@ -790,6 +790,8 @@ window.createDeviceShell = function createDeviceShell(options = {}) {
   function openDevice(data) {
     state.open = true;
     els.frame.hidden = false;
+    if (data && data.closeKey) closeKey = String(data.closeKey).toLowerCase();
+    requestAnimationFrame(() => placeDevice());
     if (data && data.id) {
       state.tabletId = data.id;
     }
@@ -2769,6 +2771,82 @@ window.createDeviceShell = function createDeviceShell(options = {}) {
     bind(els.navGesture);
     bind(els.navBar);
   })();
+
+  // ── Closing with the keyboard ──
+  // In game the phone key doesn't reach the game while the device has focus, so the page closes it:
+  // Escape, or the phone key (sent by the client when it opens). Not while typing in a field.
+  let closeKey = null;
+  window.addEventListener('keydown', (e) => {
+    if (!state.open || isBrowserPreview) return;
+    const t = e.target;
+    const typing = t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable);
+    if (e.key === 'Escape' || (!typing && closeKey && e.key.toLowerCase() === closeKey)) {
+      e.preventDefault();
+      requestClose();
+    }
+  });
+
+  // ── Moving the device ──
+  // Drag the bar above it; double-click the bar to put it back. The spot is saved per character.
+  const wrap = els.frame.closest('.device-wrap');
+  const handle = document.createElement('div');
+  handle.className = 'device-handle';
+  handle.title = 'Drag to move · double-click to reset';
+  if (wrap) wrap.insertBefore(handle, els.frame);
+  const POS_KEY = sk('position_v1');
+
+  function defaultPosition(w, h) {
+    // phone: bottom right, like holding it; tablet: centred
+    return kind === 'phone'
+      ? { x: window.innerWidth - w - 48, y: window.innerHeight - h - 24 }
+      : { x: (window.innerWidth - w) / 2, y: (window.innerHeight - h) / 2 };
+  }
+
+  function placeDevice(pos) {
+    if (!wrap || isBrowserPreview) return null;
+    const w = wrap.offsetWidth;
+    const h = wrap.offsetHeight;
+    if (!w || !h) return null;
+    let p = pos;
+    if (!p) {
+      try { p = JSON.parse(localStorage.getItem(POS_KEY) || 'null'); } catch { p = null; }
+    }
+    if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) p = defaultPosition(w, h);
+    // keep it on screen (the saved spot may be from a bigger resolution)
+    const x = Math.round(Math.min(Math.max(0, p.x), Math.max(0, window.innerWidth - w)));
+    const y = Math.round(Math.min(Math.max(0, p.y), Math.max(0, window.innerHeight - h)));
+    Object.assign(wrap.style, { position: 'fixed', left: `${x}px`, top: `${y}px`, margin: '0' });
+    return { x, y };
+  }
+
+  handle.addEventListener('pointerdown', (e) => {
+    if (isBrowserPreview || !wrap || e.button !== 0) return;
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId);
+    handle.classList.add('dragging');
+    const r = wrap.getBoundingClientRect();
+    const dx = e.clientX - r.left;
+    const dy = e.clientY - r.top;
+    let last = null;
+    const move = (ev) => { last = placeDevice({ x: ev.clientX - dx, y: ev.clientY - dy }) || last; };
+    const up = () => {
+      handle.classList.remove('dragging');
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', up);
+      handle.removeEventListener('pointercancel', up);
+      if (last) localStorage.setItem(POS_KEY, JSON.stringify(last));
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', up);
+    handle.addEventListener('pointercancel', up);
+  });
+
+  handle.addEventListener('dblclick', () => {
+    localStorage.removeItem(POS_KEY);
+    if (wrap) placeDevice(defaultPosition(wrap.offsetWidth, wrap.offsetHeight));
+  });
+
+  window.addEventListener('resize', () => { if (state.open) placeDevice(); });
 
   if (listenNui) {
     window.addEventListener('message', (event) => {

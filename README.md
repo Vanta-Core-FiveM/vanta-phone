@@ -43,7 +43,9 @@ Everything is real data:
 Put this folder in `resources/[vanta]` and make sure it starts after `vanta-core`. The database tables are
 created on first start.
 
-The phone opens with **M** (players can rebind it in their settings). The tablet opens by using the item.
+The phone opens with **M** (players can rebind it in their settings) and closes with **M** or **Escape**.
+The tablet opens by using the item and closes with **Escape**. Drag the bar above either device to move it;
+double-click the bar to put it back. Each character's spot is remembered.
 
 Settings are in `config.lua`.
 
