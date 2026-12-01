@@ -66,7 +66,7 @@
       // as vanta-banking would answer (add ?simplebank to the address to see the phone's own bank instead)
       case 'bankFull': {
         if (location.search.includes('simplebank')) return { full: false };
-        return { full: true, name: db.bank.name, cash: db.bank.cash, score: 640, scoreMin: 300, scoreMax: 850, unpaid: 1,
+        return { full: true, accent: '#8b5cf6', name: db.bank.name, cash: db.bank.cash, score: 640, scoreMin: 300, scoreMax: 850, unpaid: db.billPaid ? 0 : 1,
           loan: { owed: 6120, installment: 1530, missed: 0, status: 'active' },
           accounts: [
             { ref: 'checking', number: db.bank.account, type: 'checking', label: 'Checking', balance: db.bank.bank, role: 'manage' },
@@ -78,10 +78,13 @@
         const a = args.args || {};
         if (args.action === 'Statements') return { statements: db.bank.history.map((t) => ({ reason: t.label, amount: t.amount, at: t.at })) };
         if (args.action === 'Invoices') return { invoices: [
-          { id: 1, kind: 'invoice', sender_name: 'Pillbox Medical', amount: 750, reason: 'Treatment', status: 'unpaid', late: false },
+          { id: 1, kind: 'invoice', sender_name: 'Pillbox Medical', amount: 750, reason: 'Treatment', status: db.billPaid ? 'paid' : 'unpaid', late: false },
           { id: 2, kind: 'fine', sender_name: 'Police', amount: 300, reason: 'Speeding', status: 'paid', late: true },
         ] };
         if (args.action === 'Cards') return { cards: [{ id: 1, last4: '4821', account: 'Checking', frozen: !!db.cardFrozen }] };
+        if (args.action === 'Loans') return { score: 642, min: 300, max: 850, offer: { max: 25000, rate: 18, installments: 10, every: 60 },
+          loan: { principal: 5000, rate: 18, owed: 3540, installment: 590, missed: 1, status: 'active', due: Date.now() + 2400000 } };
+        if (args.action === 'PayInvoice') { db.billPaid = true; return { ok: true }; }
         if (args.action === 'FreezeCard') { db.cardFrozen = a.frozen; return { ok: true }; }
         if (args.action === 'Transfer') {
           if (a.amount > db.bank.bank) return { error: 'funds' };

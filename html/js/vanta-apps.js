@@ -715,7 +715,8 @@ window.VantaApps = function VantaApps(api, R) {
     });
   };
 
-  // ── Bank, with vanta-banking: accounts, statements, transfers, bills, cards and loans ──
+  // ── Bank, with vanta-banking: the same screens as a bank branch ──
+  // Phone: tabs along the bottom. Tablet: a side menu like the branch.
   const BANK_ERRORS = {
     access: "You can't use that account", no_account: 'No account or phone number found', same_account: "That's the same account",
     member_limit: "That's over your daily limit for this account", funds: 'Not enough money in that account',
@@ -723,116 +724,244 @@ window.VantaApps = function VantaApps(api, R) {
     not_ready: 'The bank is starting up, try again', amount: 'Enter a valid amount', slow: 'Slow down a little',
   };
   const bankError = (res) => BANK_ERRORS[res?.error] || ERRORS[res?.error] || 'Something went wrong';
-  const bankState = { tab: 'accounts', account: null, statements: null, invoices: null, cards: null };
+  const BANK_ICONS = {
+    bank: '<path d="M3 21h18"/><path d="M4 10h16"/><path d="m12 3 9 7H3Z"/><path d="M6 10v8M10 10v8M14 10v8M18 10v8"/>',
+    swap: '<path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="m17 20 4-4-4-4"/><path d="M21 16H7"/>',
+    card: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/>',
+    receipt: '<path d="M5 3v18l2-1.5L9 21l2-1.5L13 21l2-1.5L17 21l2-1.5V3l-2 1.5L15 3l-2 1.5L11 3 9 4.5 7 3Z"/><path d="M9 9h6M9 13h6"/>',
+    trend: '<path d="M3 17 9 11l4 4 8-8"/><path d="M15 7h6v6"/>',
+    snow: '<path d="M12 2v20M4.9 7l14.2 10M4.9 17 19.1 7"/><path d="m9 4 3 3 3-3M9 20l3-3 3 3"/>',
+    in: '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
+    out: '<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>',
+    back: '<path d="m15 18-6-6 6-6"/>',
+    refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+  };
+  const bicon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${BANK_ICONS[name]}</svg>`;
+  const BANK_VIEWS = [['accounts', 'Accounts', 'bank'], ['transfer', 'Transfer', 'swap'], ['cards', 'Cards', 'card'], ['bills', 'Bills', 'receipt'], ['loans', 'Loans', 'trend']];
+  const TYPE_LABEL = { checking: 'Checking', savings: 'Savings', shared: 'Shared', job: 'Business', gang: 'Gang' };
+  const ROLE_LABEL = { view: 'View only', deposit: 'Can deposit', withdraw: 'Can withdraw' };
+  const bankState = { view: 'accounts', account: null, from: null, toMode: 'other', statements: null, invoices: null, cards: null, loans: null };
   const bankCall = (action, args) => rpc('bankAction', { action, args: args || {} });
 
   function renderFullBank() {
     const b = bank;
     const s = bankState;
-    const tabs = [['accounts', 'Accounts'], ['send', 'Send'], ['bills', `Bills${b.unpaid ? ` (${b.unpaid})` : ''}`], ['cards', 'Cards'], ['loan', 'Loan']];
-    // asks for a list the first time a tab needs it; true while it's on its way
-    const load = (key, action, args) => {
-      if (s[key]) return false;
+    const accounts = b.accounts || [];
+    // asks for a list the first time a view needs it
+    const need = (key, action, args) => {
+      if (s[key]) return;
       s[key] = { loading: true };
       bankCall(action, args).then((res) => { s[key] = res || {}; rerenderIf('bank'); });
-      return true;
     };
-    const loading = (key) => !s[key] || s[key].loading;
-    let body = '';
-    if (s.tab === 'accounts' && s.account == null) {
-      body = (b.accounts || []).map((acc) => `
-        <button type="button" class="capp-row" data-bacct="${a(acc.ref)}">
-          <strong>${h(acc.label)}${acc.frozen ? ' · frozen' : ''}</strong>
-          <span>${h(formatMoney(acc.balance))}</span>
-          <small>${h(acc.number || '')} · ${h(acc.type)}${acc.role !== 'manage' ? ` · ${h(acc.role)}` : ''}</small>
-        </button>`).join('');
-    } else if (s.tab === 'accounts') {
-      const acc = (b.accounts || []).find((x) => String(x.ref) === String(s.account)) || {};
-      load('statements', 'Statements', { account: s.account });
-      const rows = loading('statements') ? '' : (s.statements.statements || []).map((t) => `
-        <div class="capp-row static">
-          <strong>${h(t.reason || t.kind)}</strong>
-          <span class="${t.amount < 0 ? 'neg' : 'pos'}">${h(formatMoney(t.amount))}</span>
-          <small>${h(formatTime(t.at))}${t.actor_name ? ` · ${h(t.actor_name)}` : ''}</small>
-        </div>`).join('');
-      body = `<button type="button" class="bank-back" data-bback>‹ All accounts</button>
-        <section class="bank-card"><small>${h(acc.label || '')} · ${h(acc.number || '')}</small><strong>${h(formatMoney(acc.balance || 0))}</strong></section>
-        <h3>Statement</h3>${loading('statements') ? '<div class="capp-empty">Loading…</div>' : rows || '<div class="capp-empty">No activity yet</div>'}`;
-    } else if (s.tab === 'send') {
-      const from = (b.accounts || []).filter((x) => x.role === 'manage' || x.role === 'withdraw');
-      body = `<form class="bank-form" data-bank="send">
-          <label>From<select data-f="from">${from.map((x) => `<option value="${a(x.ref)}">${h(x.label)} · ${h(formatMoney(x.balance))}</option>`).join('')}</select></label>
-          <label>To<input data-f="to" placeholder="Account or phone number" maxlength="20" autocomplete="off" /></label>
-          <label>Amount<input data-f="amount" inputmode="numeric" maxlength="9" autocomplete="off" /></label>
-          <label>Reference<input data-f="reason" maxlength="80" autocomplete="off" placeholder="Optional" /></label>
-          <button type="submit" class="capp-primary">Send money</button>
-        </form>`;
-    } else if (s.tab === 'bills') {
-      load('invoices', 'Invoices');
-      body = loading('invoices') ? '<div class="capp-empty">Loading…</div>' : (s.invoices.invoices || []).map((inv) => `
-        <div class="capp-row static bank-line">
-          <strong>${h(inv.sender_name)}${inv.kind === 'fine' ? ' · fine' : ''}</strong>
-          <span class="neg">${h(formatMoney(inv.amount))}</span>
-          <small>${h(inv.reason || '')}${inv.late ? ' · late fee added' : ''}</small>
-          ${inv.status === 'unpaid' ? `<button type="button" class="bank-mini" data-bpay="${a(inv.id)}">Pay</button>` : `<small>${h(inv.status)}</small>`}
-        </div>`).join('') || '<div class="capp-empty">No bills</div>';
-    } else if (s.tab === 'cards') {
-      load('cards', 'Cards');
-      body = loading('cards') ? '<div class="capp-empty">Loading…</div>' : ((s.cards.cards || []).map((c) => `
-        <div class="capp-row static bank-line">
-          <strong>•••• ${h(c.last4)}</strong>
-          <span>${c.frozen ? 'Frozen' : 'Active'}</span>
-          <small>${h(c.account)}</small>
-          <button type="button" class="bank-mini" data-bfreeze="${a(c.id)}" data-frozen="${c.frozen ? 1 : 0}">${c.frozen ? 'Unfreeze' : 'Freeze'}</button>
-        </div>`).join('') || '<div class="capp-empty">No cards</div>') + '<p class="bank-note">Order new cards and change your PIN at a bank branch.</p>';
-    } else if (s.tab === 'loan') {
-      const loan = b.loan;
-      body = `<section class="bank-card"><small>Credit score</small><strong>${h(b.score)}</strong><span>Range ${h(b.scoreMin)}–${h(b.scoreMax)}</span></section>` +
-        (loan ? `<div class="capp-row static"><strong>Owed</strong><span class="neg">${h(formatMoney(loan.owed))}</span>
-            <small>${h(formatMoney(loan.installment))} per payment${loan.missed ? ` · ${h(loan.missed)} missed` : ''}${loan.status === 'defaulted' ? ' · defaulted' : ''}</small></div>
-          <form class="bank-form" data-bank="repay"><label>Repay<input data-f="amount" inputmode="numeric" maxlength="9" value="${a(loan.owed)}" /></label>
-          <button type="submit" class="capp-primary">Repay</button></form>`
-          : '<p class="bank-note">You have no loan. Loans are taken out at a bank branch.</p>');
-    }
+    const ready = (key) => s[key] && !s[key].loading;
+    const loadingBox = '<div class="vb-empty">Loading…</div>';
+    const head = (title, sub) => `<h2 class="vb-h">${h(title)}</h2>${sub ? `<p class="vb-sub">${h(sub)}</p>` : ''}`;
+
+    const acctCard = (acc) => `
+      <button type="button" class="vb-acct${acc.type === 'checking' ? ' is-checking' : ''}" data-bacct="${a(acc.ref)}">
+        <small>${h(TYPE_LABEL[acc.type] || acc.type)}</small>
+        <span class="vb-acct__name">${h(acc.label)}</span>
+        <strong>${h(formatMoney(acc.balance))}</strong>
+        <span class="vb-acct__num">${h(acc.number || '')}</span>
+        ${acc.frozen || ROLE_LABEL[acc.role] ? `<span class="vb-tags">${acc.frozen ? '<span class="vb-pill red">Frozen</span>' : ''}${ROLE_LABEL[acc.role] ? `<span class="vb-pill">${h(ROLE_LABEL[acc.role])}</span>` : ''}</span>` : ''}
+      </button>`;
+
+    const views = {
+      accounts() {
+        if (s.account != null) return views.statement();
+        const total = accounts.filter((x) => x.role === 'manage' && (x.type === 'checking' || x.type === 'savings')).reduce((n, x) => n + (x.balance || 0), 0);
+        return `${head('Accounts', 'Your accounts and the business accounts you can use')}
+          <div class="vb-total"><small>Your money</small><strong>${h(formatMoney(total))}</strong><span>${h(formatMoney(b.cash || 0))} cash on hand</span></div>
+          <div class="vb-accts">${accounts.map(acctCard).join('')}</div>
+          <p class="vb-note">Open new accounts, deposit and withdraw at a bank branch.</p>`;
+      },
+      statement() {
+        const acc = accounts.find((x) => String(x.ref) === String(s.account)) || {};
+        need('statements', 'Statements', { account: s.account });
+        const rows = ready('statements') ? (s.statements.statements || []).map((t) => `
+          <div class="vb-item">
+            <span class="vb-dot ${t.amount < 0 ? 'out' : 'in'}">${bicon(t.amount < 0 ? 'out' : 'in')}</span>
+            <div><strong>${h(t.reason || t.kind || 'Transaction')}</strong><small>${h(formatTime(t.at))}${t.actor_name ? ` · ${h(t.actor_name)}` : ''}</small></div>
+            <span class="vb-amount ${t.amount < 0 ? 'neg' : 'pos'}">${t.amount > 0 ? '+' : ''}${h(formatMoney(t.amount))}</span>
+          </div>`).join('') || '<div class="vb-empty">No activity yet</div>' : loadingBox;
+        const canSend = acc.role === 'manage' || acc.role === 'withdraw';
+        return `<button type="button" class="vb-back" data-bback>${bicon('back')} Accounts</button>
+          <div class="vb-hero${acc.type === 'checking' ? ' is-checking' : ''}">
+            <small>${h(TYPE_LABEL[acc.type] || '')} · ${h(acc.number || '')}</small>
+            <span>${h(acc.label || '')}</span>
+            <strong>${h(formatMoney(acc.balance || 0))}</strong>
+            ${canSend ? `<button type="button" class="vb-btn primary" data-bsendfrom="${a(acc.ref)}">${bicon('swap')} Send money</button>` : ''}
+          </div>
+          <h3 class="vb-h3">Statement</h3>
+          <div class="vb-list">${rows}</div>`;
+      },
+      transfer() {
+        const from = accounts.filter((x) => x.role === 'manage' || x.role === 'withdraw');
+        const own = accounts.filter((x) => x.role !== 'view');
+        const pick = s.from != null ? String(s.from) : String(from[0]?.ref ?? '');
+        const options = (list, selected) => list.map((x) => `<option value="${a(x.ref)}"${String(x.ref) === selected ? ' selected' : ''}>${h(x.label)} · ${h(formatMoney(x.balance))}</option>`).join('');
+        return `${head('Transfer', 'Send money to anyone by account or phone number, or between your accounts')}
+          <div class="vb-seg">
+            <button type="button" data-bmode="other" class="${s.toMode === 'other' ? 'is-active' : ''}">Someone else</button>
+            <button type="button" data-bmode="own" class="${s.toMode === 'own' ? 'is-active' : ''}">My accounts</button>
+          </div>
+          <form class="vb-form" data-bank="send">
+            <label class="vb-field"><span>From</span><select data-f="from">${options(from, pick)}</select></label>
+            ${s.toMode === 'own'
+              ? `<label class="vb-field"><span>To</span><select data-f="toOwn">${options(own.filter((x) => String(x.ref) !== pick), '')}</select></label>`
+              : '<label class="vb-field"><span>To</span><input data-f="to" placeholder="VB12345678 or 5551234567" maxlength="20" autocomplete="off" /></label>'}
+            <label class="vb-field"><span>Amount</span><input data-f="amount" inputmode="numeric" maxlength="9" placeholder="$0" autocomplete="off" /></label>
+            <label class="vb-field"><span>Reference</span><input data-f="reason" maxlength="80" placeholder="Optional" autocomplete="off" /></label>
+            <button type="submit" class="vb-btn primary wide">Send money</button>
+          </form>`;
+      },
+      cards() {
+        need('cards', 'Cards');
+        const list = ready('cards') ? (s.cards.cards || []).map((c) => `
+          <div class="vb-cardrow">
+            <div class="vb-plastic${c.frozen ? ' is-frozen' : ''}">
+              <span class="vb-plastic__brand">${bicon('bank')} Vanta Bank</span>
+              <span class="vb-plastic__chip"></span>
+              <span class="vb-plastic__num">•••• •••• •••• ${h(c.last4)}</span>
+              <span class="vb-plastic__acct">${h(c.account)}</span>
+              ${c.frozen ? `<span class="vb-plastic__frozen">${bicon('snow')} Frozen</span>` : ''}
+            </div>
+            <div class="vb-cardrow__side">
+              <span class="vb-pill ${c.frozen ? 'red' : 'green'}">${c.frozen ? 'Frozen' : 'Active'}</span>
+              <button type="button" class="vb-btn" data-bfreeze="${a(c.id)}" data-frozen="${c.frozen ? 1 : 0}">${bicon('snow')} ${c.frozen ? 'Unfreeze' : 'Freeze'}</button>
+            </div>
+          </div>`).join('') || '<div class="vb-empty">No cards yet</div>' : loadingBox;
+        return `${head('Cards', 'Cards work at ATMs with your PIN. Freeze one straight away if it’s lost or stolen.')}
+          <div class="vb-list">${list}</div>
+          <p class="vb-note">Order new cards and change your PIN at a bank branch.</p>`;
+      },
+      bills() {
+        need('invoices', 'Invoices');
+        const list = ready('invoices') ? (s.invoices.invoices || []).map((inv) => {
+          const unpaid = inv.status === 'unpaid';
+          return `
+          <div class="vb-item${unpaid ? '' : ' is-done'}">
+            <span class="vb-dot ${inv.kind === 'fine' ? 'out' : 'bill'}">${bicon('receipt')}</span>
+            <div><strong>${h(inv.sender_name)}</strong>
+              <small>${h(inv.reason || '')}</small>
+              <span class="vb-tags"><span class="vb-pill${inv.kind === 'fine' ? ' red' : ' blue'}">${inv.kind === 'fine' ? 'Fine' : 'Invoice'}</span>${inv.late ? '<span class="vb-pill red">Late fee added</span>' : ''}${unpaid ? '' : `<span class="vb-pill${inv.status === 'paid' ? ' green' : ''}">${inv.status === 'paid' ? 'Paid' : 'Cancelled'}</span>`}</span>
+            </div>
+            <div class="vb-item__end">
+              <span class="vb-amount">${h(formatMoney(inv.amount))}</span>
+              ${unpaid ? `<button type="button" class="vb-btn primary small" data-bpay="${a(inv.id)}">Pay</button>` : ''}
+            </div>
+          </div>`;
+        }).join('') || '<div class="vb-empty">No bills. Nice.</div>' : loadingBox;
+        return `${head('Bills', 'Bills and fines are paid from checking. Unpaid ones get a late fee.')}<div class="vb-list">${list}</div>`;
+      },
+      loans() {
+        need('loans', 'Loans');
+        if (!ready('loans')) return head('Loans & credit') + loadingBox;
+        const l = s.loans;
+        const score = l.score ?? b.score;
+        const min = l.min ?? b.scoreMin;
+        const max = l.max ?? b.scoreMax;
+        const pct = Math.max(0, Math.min(100, Math.round(((score - min) / ((max - min) || 1)) * 100)));
+        const tone = score >= 700 ? '#4ade80' : score >= 580 ? '#facc15' : '#f87171';
+        const loan = l.loan;
+        let loanHtml = '<p class="vb-note">You have no loan. Loans are taken out at a bank branch.</p>';
+        if (loan) {
+          const total = loan.principal ? loan.principal + Math.floor(loan.principal * (loan.rate || 0) / 100) : loan.owed;
+          const paid = Math.max(0, Math.min(100, Math.round((1 - loan.owed / (total || 1)) * 100)));
+          loanHtml = `
+            <h3 class="vb-h3">Your loan</h3>
+            <div class="vb-loan">
+              <div class="vb-loan__row"><small>Still owed</small><strong>${h(formatMoney(loan.owed))}</strong></div>
+              <div class="vb-bar"><i style="width:${paid}%"></i></div>
+              <div class="vb-loan__meta">
+                <span>${h(formatMoney(loan.installment))} per payment</span>
+                ${loan.due ? `<span>Next payment ${h(formatTime(loan.due))}</span>` : ''}
+                ${loan.missed ? `<span class="vb-pill red">${h(loan.missed)} missed</span>` : ''}
+                ${loan.status === 'defaulted' ? '<span class="vb-pill red">Defaulted</span>' : ''}
+              </div>
+              <form class="vb-form inline" data-bank="repay">
+                <label class="vb-field"><span>Repay</span><input data-f="amount" inputmode="numeric" maxlength="9" value="${a(loan.owed)}" /></label>
+                <button type="submit" class="vb-btn primary">Repay</button>
+              </form>
+            </div>`;
+        }
+        return `${head('Loans & credit', 'Your score goes up when you pay on time and down when you don’t')}
+          <div class="vb-score">
+            <div class="vb-ring" style="--p:${pct};--tone:${tone}"><div>${h(score)}</div></div>
+            <div><strong>Credit score</strong><small>${h(min)}–${h(max)}</small>
+              ${l.offer ? `<p>You can borrow up to <b>${h(formatMoney(l.offer.max))}</b> at ${h(l.offer.rate)}% interest, at a branch.</p>` : '<p>Your score is too low for a loan right now.</p>'}</div>
+          </div>
+          ${loanHtml}`;
+      },
+    };
+
+    const nav = BANK_VIEWS.map(([id, label, icon]) => `
+      <button type="button" data-bview="${id}" class="${s.view === id ? 'is-active' : ''}">
+        ${bicon(icon)}<span>${h(label)}</span>${id === 'bills' && b.unpaid ? `<em>${h(b.unpaid)}</em>` : ''}
+      </button>`).join('');
+    const accent = /^#[0-9a-f]{6}$/i.test(b.accent || '') ? b.accent : '#8b5cf6';
     paint(`
-      <div class="capp bank-app">
-        <header class="capp-top"><div><p class="capp-kicker">Vanta Bank</p><h1>${h(b.name || 'Bank')}</h1></div>
-          <button type="button" class="capp-fab capp-fab--sm" data-bank="refresh" title="Refresh">↻</button></header>
-        <nav class="bank-tabs">${tabs.map(([id, label]) => `<button type="button" data-btab="${id}" class="${s.tab === id ? 'is-active' : ''}">${h(label)}</button>`).join('')}</nav>
-        <section class="capp-section">${body}</section>
+      <div class="capp vb" style="--vb:${accent};--tint:${accent}">
+        <aside class="vb-side">
+          <div class="vb-brand"><span>${bicon('bank')}</span><div><strong>Vanta Bank</strong><small>${h(b.name || '')}</small></div></div>
+          <div class="vb-cash"><small>Cash on hand</small><strong>${h(formatMoney(b.cash || 0))}</strong></div>
+          <nav class="vb-nav">${nav}</nav>
+        </aside>
+        <main class="vb-main">
+          <header class="vb-top">
+            <div class="vb-brand"><span>${bicon('bank')}</span><div><strong>Vanta Bank</strong><small>${h(b.name || '')}</small></div></div>
+            <button type="button" class="vb-icon" data-bank="refresh" title="Refresh">${bicon('refresh')}</button>
+          </header>
+          ${(views[s.view] || views.accounts)()}
+        </main>
       </div>`);
-    const reload = () => { bank = null; Object.assign(bankState, { statements: null, invoices: null, cards: null }); R.bank(); };
+
+    const reload = () => { bank = null; Object.assign(bankState, { statements: null, invoices: null, cards: null, loans: null }); R.bank(); };
     bind((signal) => {
       click($('[data-bank="refresh"]'), reload, signal);
-      $$('[data-btab]').forEach((btn) => click(btn, () => { s.tab = btn.dataset.btab; s.account = null; s.statements = null; R.bank(); }, signal));
+      $$('[data-bview]').forEach((btn) => click(btn, () => {
+        s.view = btn.dataset.bview; s.account = null; s.statements = null;
+        if (s.view !== 'transfer') s.from = null;
+        R.bank();
+      }, signal));
       $$('[data-bacct]').forEach((btn) => click(btn, () => { s.account = btn.dataset.bacct; s.statements = null; R.bank(); }, signal));
       click($('[data-bback]'), () => { s.account = null; R.bank(); }, signal);
+      click($('[data-bsendfrom]'), () => { s.from = $('[data-bsendfrom]').dataset.bsendfrom; s.view = 'transfer'; s.account = null; R.bank(); }, signal);
+      $$('[data-bmode]').forEach((btn) => click(btn, () => { s.toMode = btn.dataset.bmode; R.bank(); }, signal));
+      $('[data-bank="send"] [data-f="from"]')?.addEventListener('change', (e) => { s.from = e.target.value; if (s.toMode === 'own') R.bank(); }, { signal });
       $$('[data-bpay]').forEach((btn) => click(btn, async () => {
+        btn.disabled = true;
         const res = await bankCall('PayInvoice', { invoice: Number(btn.dataset.bpay) });
-        if (!res || res.error) return notify('Bank', bankError(res));
+        if (!res || res.error) { btn.disabled = false; return notify('Bank', bankError(res)); }
         notify('Bank', 'Bill paid');
         reload();
       }, signal));
       $$('[data-bfreeze]').forEach((btn) => click(btn, async () => {
-        const res = await bankCall('FreezeCard', { card: Number(btn.dataset.bfreeze), frozen: btn.dataset.frozen !== '1' });
+        const freeze = btn.dataset.frozen !== '1';
+        const res = await bankCall('FreezeCard', { card: Number(btn.dataset.bfreeze), frozen: freeze });
         if (!res || res.error) return notify('Bank', bankError(res));
+        notify('Bank', freeze ? 'Card frozen' : 'Card unfrozen');
         s.cards = null;
         R.bank();
       }, signal));
       $('[data-bank="send"]')?.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const f = (k) => $(`[data-bank="send"] [data-f="${k}"]`).value;
-        const amount = Math.floor(Number(f('amount').replace(/[^0-9]/g, '')));
-        const to = f('to').replace(/\s/g, '');
-        if (!to || !amount) return notify('Bank', BANK_ERRORS.amount);
-        const res = await bankCall('Transfer', { from: f('from'), to, amount, reason: f('reason') });
+        const field = (k) => $(`[data-bank="send"] [data-f="${k}"]`);
+        const amount = Math.floor(Number(field('amount').value.replace(/[^0-9]/g, '')));
+        const args = { from: field('from').value, amount, reason: field('reason').value };
+        if (s.toMode === 'own') args.toOwn = field('toOwn')?.value;
+        else args.to = field('to').value.replace(/\s/g, '');
+        if (!(args.to || args.toOwn) || !amount) return notify('Bank', !amount ? BANK_ERRORS.amount : 'Who should get it?');
+        const res = await bankCall('Transfer', args);
         if (!res || res.error) return notify('Bank', bankError(res));
         notify('Bank', `Sent ${formatMoney(amount)}`);
+        s.from = null;
         reload();
       }, { signal });
       $('[data-bank="repay"]')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const amount = Math.floor(Number($('[data-bank="repay"] [data-f="amount"]').value.replace(/[^0-9]/g, '')));
+        if (!amount) return notify('Bank', BANK_ERRORS.amount);
         const res = await bankCall('RepayLoan', { amount });
         if (!res || res.error) return notify('Bank', bankError(res));
         notify('Bank', `Repaid ${formatMoney(amount)}`);

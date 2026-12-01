@@ -86,6 +86,9 @@ Phone.Callback('bankFull', function(src)
     local overview = exports['vanta-banking']:Phone(src, 'Overview', {})
     if type(overview) ~= 'table' or overview.error then return { full = false } end
     overview.full = true
+    -- the same highlight colour as the bank branch and the rest of the Vanta UI
+    local accent = Core.Config.UI and Core.Config.UI.Accent
+    overview.accent = type(accent) == 'string' and accent:match('^#%x%x%x%x%x%x$') or nil
     return overview
 end)
 
