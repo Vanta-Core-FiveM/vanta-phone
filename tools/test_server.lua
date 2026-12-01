@@ -38,6 +38,15 @@ function Wait() end
 function GetCurrentResourceName() return 'vanta-phone' end
 function GetResourceState(name) return name == 'pma-voice' and 'started' or 'missing' end
 function GetConvar(_, d) return d end
+local vecMeta = {}
+vecMeta.__sub = function(a, b) return setmetatable({ x = a.x - b.x, y = a.y - b.y, z = a.z - b.z }, vecMeta) end
+vecMeta.__len = function(v) return math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z) end
+local function vec(x, y, z) return setmetatable({ x = x, y = y, z = z }, vecMeta) end
+local positions, routing = {}, {}
+function GetPlayerPed(src) return positions[src] and src or 0 end
+function GetEntityCoords(ped) return positions[ped] end
+function GetPlayerRoutingBucket(src) return routing[src] or 0 end
+function GetPlayers() local list = {} for src in pairs(positions) do list[#list + 1] = tostring(src) end return list end
 local aces = {}
 function IsPlayerAceAllowed(src, ace) return aces[src .. ace] == true end
 local sent = {}
@@ -149,7 +158,7 @@ local function call(src, name, data)
 end
 
 loadFile('config.lua')
-for _, f in ipairs({ 'server/main.lua', 'server/messages.lua', 'server/calls.lua', 'server/bank.lua', 'server/garage.lua', 'server/jobs.lua', 'server/social.lua', 'server/camera.lua' }) do
+for _, f in ipairs({ 'server/main.lua', 'server/messages.lua', 'server/contacts.lua', 'server/calls.lua', 'server/bank.lua', 'server/garage.lua', 'server/jobs.lua', 'server/social.lua', 'server/camera.lua' }) do
     loadFile(f)
 end
 
@@ -260,6 +269,28 @@ check('instaverify needs the ACE', db.profiles.CID3.verified == 0)
 aces['1' .. Config.InstaPic.VerifyGrantAce] = true
 commands['instaverify'](1, { '3' })
 check('instaverify with the ACE', db.profiles.CID3.verified == 1)
+
+-- ── sharing your number ──
+do
+    positions = { [1] = vec(0, 0, 0), [2] = vec(1.5, 0, 0), [3] = vec(40, 0, 0) }
+    sent = {}
+    now = now + 10000
+    local res = call(1, 'contactShare', {})
+    local offer = lastSent('vanta-phone:client:contactOffer', 2)
+    check('share reaches the person next to you', res.count == 1 and offer ~= nil, res.count)
+    check('the offer carries your real name and number', offer and offer.args[1].number == '5550000001' and offer.args[1].name == 'First1 Last')
+    check('nobody across the street gets it', lastSent('vanta-phone:client:contactOffer', 3) == nil)
+    check('sharing has a cooldown', call(1, 'contactShare', {}).error == 'slow')
+    now = now + 10000
+    routing[2] = 777
+    sent = {}
+    check('someone in another world (bucket) does not get it', call(1, 'contactShare', {}).count == 0)
+    routing[2] = nil
+    items[2] = {}
+    now = now + 10000
+    check('someone without a phone does not get it', call(1, 'contactShare', {}).count == 0)
+    items[2] = { phone = true }
+end
 
 -- ── camera ──
 check('camera not set up without screenshot-basic and a key', call(1, 'cameraShoot', {}).error == 'setup')

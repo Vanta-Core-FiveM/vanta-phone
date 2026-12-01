@@ -8,8 +8,11 @@ App Store and Settings. Other resources can add their own apps.
 
 Everything is real data:
 
-- **Phone numbers** are the character's (from vanta-core). Texts are stored, so they arrive even if the
-  other person was offline. Calls ring the other phone and connect through pma-voice.
+- **Phone numbers** are the character's (from vanta-core), shown on the My number card in Contacts and in
+  Settings → About. **Share with people nearby** sends your name and number to everyone within 3 metres;
+  they choose whether to save it.
+- **Texts** are stored, so they arrive even if the other person was offline. **Calls** ring the other phone
+  and connect through pma-voice.
 - **Bank** shows the real balance and every change to it, and sends money by phone number.
 - **Garage** lists the character's vehicles from `player_vehicles` and can set a GPS waypoint to one that's out.
 - **Jobs** shows the job and duty, and lets players take the jobs in `Config.Jobs.SelfService`.
@@ -95,5 +98,5 @@ stands in for the server).
 lua tools/test_server.lua
 ```
 
-Runs the server code against fake natives and a fake database (52 checks: calls, texts, bank, jobs,
-social apps, saved data, devices).
+Runs the server code against fake natives and a fake database (58 checks: calls, texts, sharing numbers, bank,
+jobs, social apps, saved data, devices).

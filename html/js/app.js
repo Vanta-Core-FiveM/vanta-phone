@@ -1801,12 +1801,12 @@ window.createDeviceShell = function createDeviceShell(options = {}) {
       <h2>About ${deviceLabel}</h2>
       <div class="settings-group">
         <div class="settings-card" style="display:block">
-          <small>Serial</small>
-          <p style="font-size:18px;margin-top:4px">${escapeHtml(state.tabletId)}</p>
-          <small style="margin-top:16px">Framework</small>
-          <p style="margin-top:4px">tablet-framework</p>
-          <small style="margin-top:16px">Version</small>
-          <p style="margin-top:4px">2.0.0</p>
+          <small>Owner</small>
+          <p style="font-size:18px;margin-top:4px">${escapeHtml(owner?.name || '…')}</p>
+          <small style="margin-top:16px">My number</small>
+          <p style="font-size:18px;margin-top:4px">${escapeHtml(formatPhoneNumber(owner?.number) || '…')}</p>
+          <small style="margin-top:16px">Software</small>
+          <p style="margin-top:4px">Vanta Phone 1.1</p>
           <small style="margin-top:16px">Theme</small>
           <p style="margin-top:4px">${state.theme === 'dark' ? 'Dark' : 'Light'}</p>
           <small style="margin-top:16px">Installed apps</small>
@@ -2772,6 +2772,14 @@ window.createDeviceShell = function createDeviceShell(options = {}) {
     bind(els.navBar);
   })();
 
+  // ── Owner (Settings → About) ──
+  let owner = null;
+  function formatPhoneNumber(n) {
+    const d = String(n || '').replace(/\D/g, '');
+    return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : d;
+  }
+  nuiFetch('rpc', { name: 'me', args: {} }).then((m) => { if (m && m.number !== undefined) owner = m; });
+
   // ── Closing with the keyboard ──
   // In game the phone key doesn't reach the game while the device has focus, so the page closes it:
   // Escape, or the phone key (sent by the client when it opens). Not while typing in a field.
@@ -2859,7 +2867,7 @@ window.createDeviceShell = function createDeviceShell(options = {}) {
         // Queue on every shell; toast only shows when that device is open.
         addNotification(data || {});
       }
-      else if (['text', 'incomingCall', 'callStarted', 'callEnded', 'newPost', 'world'].includes(action)) {
+      else if (['text', 'incomingCall', 'callStarted', 'callEnded', 'newPost', 'world', 'contactOffer'].includes(action)) {
         // live data from the server, for the apps (calls, texts, feeds, weather)
         if (commonApps?.onEvent) commonApps.onEvent(action, data || {});
         if (action === 'incomingCall' && state.open && commonApps?.has?.('phone')) openApp('phone');

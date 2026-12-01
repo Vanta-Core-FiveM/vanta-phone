@@ -54,13 +54,20 @@ window.VantaApps = function VantaApps(api, R) {
   const errorText = (res) => ERRORS[res?.error] || 'Something went wrong';
 
   // ── Me ──
+  // asked for when an app needs it (the device shell isn't ready yet when this file first runs)
   let me = null;
-  const loadMe = () =>
+  let loadingMe = false;
+  function loadMe() {
+    if (me || loadingMe) return;
+    loadingMe = true;
     rpc('me').then((res) => {
-      if (res) me = res;
-      return me;
+      loadingMe = false;
+      if (!res) return;
+      me = res;
+      rerenderIf('contacts');
+      rerenderIf('phone');
     });
-  loadMe();
+  }
 
   // ── Contacts (saved per character) ──
   const contacts = () => loadJson('contacts', []).filter((c) => c && c.id);
@@ -71,8 +78,27 @@ window.VantaApps = function VantaApps(api, R) {
   }
 
   const contactsState = { view: 'list', editId: null };
+  const offers = []; // numbers people nearby shared with us, waiting to be saved or ignored
+
+  api.on('contactOffer', (offer) => {
+    if (!offer || !offer.number) return;
+    const number = digits(offer.number);
+    if (contacts().some((c) => digits(c.phone) === number) || offers.some((o) => o.number === number)) return;
+    const name = String(offer.name || 'Unknown').slice(0, 40);
+    offers.push({ name, number });
+    notify('Contacts', `${name} shared their number`);
+    api.openApp('contacts');
+    rerenderIf('contacts');
+  });
+
+  function saveContact(name, phone) {
+    const all = contacts().filter((c) => digits(c.phone) !== digits(phone));
+    all.push({ id: uid('c'), name: name || 'Unknown', phone: digits(phone), note: '' });
+    saveJson('contacts', all);
+  }
 
   R.contacts = function renderContacts() {
+    loadMe();
     const list = contacts().sort((x, y) => x.name.localeCompare(y.name));
     if (contactsState.view === 'edit') {
       const c = list.find((x) => x.id === contactsState.editId) || { id: contactsState.editId, name: '', phone: '', note: '' };
@@ -124,9 +150,22 @@ window.VantaApps = function VantaApps(api, R) {
     paint(`
       <div class="capp contacts-app">
         <header class="capp-top">
-          <div><p class="capp-kicker">${me?.number ? `My number · ${h(formatNumber(me.number))}` : 'Social'}</p><h1>Contacts</h1></div>
+          <div><p class="capp-kicker">Social</p><h1>Contacts</h1></div>
           <button type="button" class="capp-fab" data-con="new">＋</button>
         </header>
+        <section class="bank-card my-number-card">
+          <small>My number</small>
+          <strong>${me?.number ? h(formatNumber(me.number)) : '…'}</strong>
+          <span>${h(me?.name || '')}</span>
+          <button type="button" class="capp-primary" data-con="share">Share with people nearby</button>
+        </section>
+        ${offers.map((o, i) => `
+          <div class="capp-row capp-row--avatar contact-offer">
+            ${avatar(o.name)}
+            <div><strong>${h(o.name)}</strong><span>Shared ${h(formatNumber(o.number))} with you</span></div>
+            <button type="button" class="capp-primary" data-offer-save="${i}">Save</button>
+            <button type="button" class="contact-offer-ignore" data-offer-ignore="${i}">Ignore</button>
+          </div>`).join('')}
         <div class="capp-list">
           ${
             list.length
@@ -141,6 +180,25 @@ window.VantaApps = function VantaApps(api, R) {
       </div>`);
     bind((signal) => {
       click($('[data-con="new"]'), () => { contactsState.view = 'edit'; contactsState.editId = uid('c'); R.contacts(); }, signal);
+      click($('[data-con="share"]'), async () => {
+        const res = await rpc('contactShare');
+        if (!res || res.error) return notify('Contacts', errorText(res));
+        notify('Contacts', res.count
+          ? `Shared your number with ${res.count} ${res.count === 1 ? 'person' : 'people'}`
+          : 'Nobody is close enough. Stand right next to them');
+      }, signal);
+      $$('[data-offer-save]').forEach((btn) => click(btn, () => {
+        const [o] = offers.splice(Number(btn.dataset.offerSave), 1);
+        if (o) {
+          saveContact(o.name, o.number);
+          notify('Contacts', `Saved ${o.name}`);
+        }
+        R.contacts();
+      }, signal));
+      $$('[data-offer-ignore]').forEach((btn) => click(btn, () => {
+        offers.splice(Number(btn.dataset.offerIgnore), 1);
+        R.contacts();
+      }, signal));
       $$('[data-con-open]').forEach((btn) => click(btn, () => {
         contactsState.view = 'edit';
         contactsState.editId = btn.dataset.conOpen;
@@ -378,6 +436,7 @@ window.VantaApps = function VantaApps(api, R) {
   }
 
   R.phone = function renderPhone() {
+    loadMe();
     if (phone.call) return renderCallScreen();
     if (phone.tab === 'recents' && !phone.recents) {
       rpc('callsLoad').then((list) => {

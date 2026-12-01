@@ -6696,3 +6696,11 @@ body.reduce-motion *::after,
 .device-handle.dragging::after { background: #fff; }
 .device-handle.dragging { cursor: grabbing; }
 body.browser-preview .device-handle { display: none; }
+
+/* vanta-phone: My number card and shared-contact offers */
+.my-number-card .capp-primary { margin-top: 10px; align-self: flex-start; }
+.contact-offer { gap: 8px; border: 1px solid color-mix(in srgb, var(--tint, #6ec1ff) 45%, transparent); }
+.contact-offer > div { flex: 1; min-width: 0; }
+.contact-offer-ignore { background: none; border: 0; color: inherit; opacity: 0.7; cursor: pointer; }
+.capp-row--avatar > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.contact-offer { grid-template-columns: 42px 1fr auto auto; }

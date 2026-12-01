@@ -146,6 +146,7 @@ RegisterKeyMapping('vantaphone', 'Open phone', 'keyboard', Config.Phone.Key)
 local RPC = {
     kvLoad = true, kvSave = true, me = true,
     messagesLoad = true, messagesSend = true, messagesRead = true,
+    contactShare = true,
     callStart = true, callAnswer = true, callHangup = true, callsLoad = true,
     bankLoad = true, bankTransfer = true,
     garageLoad = true, garageLocate = true,
@@ -228,6 +229,13 @@ end)
 RegisterNetEvent('vanta-phone:client:callEnded', function(id, status)
     TriggerEvent('vanta-phone:client:ringStop')
     SendNUIMessage({ action = 'callEnded', data = { id = id, status = status } })
+end)
+
+RegisterNetEvent('vanta-phone:client:contactOffer', function(offer)
+    SendNUIMessage({ action = 'contactOffer', data = offer })
+    if not open.phone then
+        Core.Functions.Notify(('%s wants to share their number. Open Contacts on your phone to save it'):format(offer.name), 'primary', 8000)
+    end
 end)
 
 RegisterNetEvent('vanta-phone:client:newPost', function(app, post, announce)

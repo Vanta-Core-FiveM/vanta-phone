@@ -15,6 +15,7 @@ server_scripts {
     '@oxmysql/lib/MySQL.lua',
     'server/main.lua', -- first: the helpers the others use
     'server/messages.lua',
+    'server/contacts.lua',
     'server/calls.lua',
     'server/bank.lua',
     'server/garage.lua',

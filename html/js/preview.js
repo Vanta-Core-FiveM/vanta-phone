@@ -48,6 +48,10 @@
         }));
         return m;
       }
+      case 'contactShare':
+        // pretend someone next to us shares theirs back
+        later(800, () => apps?.onEvent('contactOffer', { name: 'Riley Stone', number: '5554443322' }));
+        return { count: 1 };
       case 'callsLoad': return db.calls.slice();
       case 'callStart': {
         const id = nextId++;
