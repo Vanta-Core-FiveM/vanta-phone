@@ -6747,6 +6747,16 @@ body.reduce-motion *::after,
 .tablet-screen .vb-cardrow__side { flex-direction: column; align-items: flex-start; }
 .tablet-screen .vb-seg { max-width: 340px; }
 
+.garage-callmech {
+  display: block;
+  width: calc(100% - 32px);
+  margin: 0 16px 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
 .garage-row {
   display: flex !important;
   align-items: center;

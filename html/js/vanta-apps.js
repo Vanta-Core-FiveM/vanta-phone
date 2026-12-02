@@ -1047,6 +1047,7 @@ window.VantaApps = function VantaApps(api, R) {
       <div class="capp garage-app">
         <header class="capp-top"><div><p class="capp-kicker">Vehicles</p><h1>Garage</h1></div>
           <button type="button" class="capp-fab capp-fab--sm" data-garage="refresh" title="Refresh">↻</button></header>
+        <button type="button" class="capp-primary garage-callmech" data-garage="mechanic">Call a mechanic to me</button>
         <div class="capp-list">
           ${
             !garage.available
@@ -1065,6 +1066,11 @@ window.VantaApps = function VantaApps(api, R) {
       </div>`);
     bind((signal) => {
       click($('[data-garage="refresh"]'), () => { garage = null; R.garage(); }, signal);
+      // the mechanic job tells the caller how it went (sent, wait, nobody on duty); only "not running" is shown here
+      click($('[data-garage="mechanic"]'), async () => {
+        const res = await rpc('garageCallMechanic', {});
+        if (!res || res.error === 'unavailable') notify('Garage', 'No mechanic service on this server');
+      }, signal);
       $$('[data-garage-locate]').forEach((btn) => click(btn, async () => {
         const pos = await rpc('garageLocate', { plate: btn.dataset.garageLocate });
         if (!pos) return notify('Garage', "Couldn't find that vehicle");

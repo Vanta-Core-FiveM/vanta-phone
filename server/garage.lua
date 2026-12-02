@@ -62,3 +62,12 @@ Phone.Callback('garageLocate', function(_, Player, data)
     local c = GetEntityCoords(vehicle)
     return { x = c.x, y = c.y }
 end)
+
+--- "Call a mechanic" from the Garage app. vanta-mechanicjob reads the caller's position, rate-limits and
+--- notifies the caller itself; the phone only passes on a capped message.
+Phone.Callback('garageCallMechanic', function(src, _, data)
+    if GetResourceState('vanta-mechanicjob') ~= 'started' then return { ok = false, error = 'unavailable' } end
+    local message = type(data) == 'table' and type(data.message) == 'string' and data.message:sub(1, 120) or nil
+    local ok, err = exports['vanta-mechanicjob']:CallMechanic(src, message)
+    return { ok = ok == true, error = not ok and err or nil }
+end)

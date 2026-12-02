@@ -107,6 +107,7 @@
         { model: 'bati', name: 'Bati 801', brand: 'Pegassi', plate: 'ZOOM', state: 'impound', fuel: 12, engine: 40, body: 55 },
       ] };
       case 'garageLocate': return { x: 215.1, y: -810.2 };
+      case 'garageCallMechanic': return { ok: true };
       case 'jobsLoad': return { current: { ...db.job }, open: db.open.slice() };
       case 'jobsDuty': db.job.onduty = !db.job.onduty; return { ...db.job };
       case 'jobsTake': {
