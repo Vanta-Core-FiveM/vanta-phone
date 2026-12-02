@@ -119,6 +119,8 @@ Phone.Callback('socialPost', function(src, Player, data)
     if app == 'weazel' then
         local job = Player.PlayerData.job or {}
         if not Config.Social.WeazelJobs[job.name] then return { error = 'reporters' } end
+        -- with vanta-newsjob, reporters must also be on duty
+        if GetResourceState('vanta-newsjob') == 'started' and not exports['vanta-newsjob']:CanPublish(src) then return { error = 'reporters' } end
     end
     if not Phone.RateLimit(src, 'post_' .. app, Config.Social.PostCooldown) then return { error = 'slow' } end
     if app == 'lifeinvader' and Config.Social.LifeInvaderPrice > 0 then
